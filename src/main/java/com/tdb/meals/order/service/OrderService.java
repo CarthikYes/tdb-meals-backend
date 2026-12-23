@@ -362,7 +362,9 @@ public class OrderService {
                     });
         }
 
-        String reason = (request != null && request.reason() != null && !request.reason().isBlank())
+        String reason = (request != null
+                        && request.reason() != null
+                        && !request.reason().isBlank())
                 ? request.reason().trim()
                 : null;
         order.cancel(Instant.now(clock), reason);
@@ -389,8 +391,7 @@ public class OrderService {
 
         long confirmedCount = orderRepository.countByCentreIdAndStatusAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
                 centreId, OrderStatus.CONFIRMED, startInclusive, endExclusive);
-        List<MealCollectionRow> rows =
-                orderRepository.summarizeDailyCollection(centreId, startInclusive, endExclusive);
+        List<MealCollectionRow> rows = orderRepository.summarizeDailyCollection(centreId, startInclusive, endExclusive);
 
         List<MealCollectionSummary> summaries = new ArrayList<>();
         BigDecimal totalAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);

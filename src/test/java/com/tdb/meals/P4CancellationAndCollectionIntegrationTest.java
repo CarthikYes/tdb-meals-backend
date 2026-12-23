@@ -215,6 +215,15 @@ class P4CancellationAndCollectionIntegrationTest {
                 .andExpect(jsonPath("$.confirmedOrderCount").value(1))
                 .andExpect(jsonPath("$.totalMealCount").value(2))
                 .andExpect(jsonPath("$.totalAmount").value(91.00));
+
+        // Date with no confirmed orders returns 0.00 and empty mealTypes list
+        mockMvc.perform(get("/api/v1/centres/{centreId}/reports/daily-collection", centreId)
+                        .param("date", "2026-12-24"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.confirmedOrderCount").value(0))
+                .andExpect(jsonPath("$.totalMealCount").value(0))
+                .andExpect(jsonPath("$.totalAmount").value(0.00))
+                .andExpect(jsonPath("$.mealTypes", hasSize(0)));
     }
 
     private Long createCentre(String code, String name, String location) throws Exception {
