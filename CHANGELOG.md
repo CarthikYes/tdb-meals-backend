@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23 (P3 – Daily Limits)
+
+### Added
+- **Flyway Daily Limits Schema (`V4__p3_daily_limits.sql`):** Added optional `daily_limit` column on `meal_types` and `meal_daily_usage` table tracking `booked_count` per `(meal_type_id, meal_date)`.
+- **Meal Type Quota Management & Availability:**
+  - Added optional `dailyLimit` on create/update meal type endpoints and `clearDailyLimit` support on `PATCH /api/v1/meal-types/{mealTypeId}`.
+  - Added `GET /api/v1/meal-types/{mealTypeId}/availability?date=` returning `dailyLimit`, `bookedCount`, and `remaining`.
+- **Concurrency-Safe Quota Enforcement (`OrderService`):**
+  - Locks `MealType` rows with `PESSIMISTIC_WRITE` (`SELECT ... FOR UPDATE`) in ascending `mealTypeId` order to prevent overselling and multi-item deadlocks under simultaneous online/counter requests.
+  - Rejects over-limit orders with `409 Conflict` (`ApiError` JSON).
+- **Automated Tests:** `P3DailyLimitsIntegrationTest` verifying limit `5` with `4` ordered (`2` rejected, `1` succeeds) and a 20-thread `CountDownLatch` concurrency test where exactly `5` succeed.
+
 ## [0.2.0] - 2026-12-23 (P2 – Order Search)
 
 ### Added
