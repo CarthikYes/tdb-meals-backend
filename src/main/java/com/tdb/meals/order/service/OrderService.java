@@ -1,0 +1,152 @@
+package com.tdb.meals.order.service;
+
+import com.tdb.meals.centre.domain.Centre;
+import com.tdb.meals.centre.service.CentreService;
+import com.tdb.meals.common.exception.BusinessRuleException;
+import com.tdb.meals.common.exception.ResourceNotFoundException;
+import com.tdb.meals.meal.domain.MealType;
+import com.tdb.meals.meal.service.MealTypeService;
+import com.tdb.meals.order.api.OrderDtos.OrderLineRequest;
+import com.tdb.meals.order.api.OrderDtos.OrderResponse;
+import com.tdb.meals.order.api.OrderDtos.PlaceOrderRequest;
+import com.tdb.meals.order.domain.MealOrder;
+import com.tdb.meals.order.domain.MealOrderRepository;
+import com.tdb.meals.order.domain.OrderItem;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Handles pilgrim meal coupon pre-orders, enforcing active vegetarian meal checks
+ * and server-side INR total computation.
+ */
+@Slf4j
+@Service
+public class OrderService {
+
+    private final MealOrderRepository orderRepository;
+    private final CentreService centreService;
+    private final MealTypeService mealTypeService;
+    private final CouponCodeGenerator couponCodeGenerator;
+    private final Clock clock;
+
+    public OrderService(
+            MealOrderRepository orderRepository,
+            CentreService centreService,
+            MealTypeService mealTypeService,
+            CouponCodeGenerator couponCodeGenerator,
+            Clock clock
+    ) {
+        this.orderRepository = orderRepository;
+        this.centreService = centreService;
+        this.mealTypeService = mealTypeService;
+        this.couponCodeGenerator = couponCodeGenerator;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public OrderResponse placeOrder(Long centreId, PlaceOrderRequest request) {
+        Centre centre = centreService.findEntityById(centreId);
+        LocalDate todayIst = LocalDate.now(clock);
+        if (request.mealDate().isBefore(todayIst)) {
+            throw new BusinessRuleException("Meal date " + request.mealDate() + " cannot be in the past (IST)");
+        }
+
+        String normalizedPhone = normalizePhone(request.phoneNumber());
+        Set<Long> seenMealTypeIds = new HashSet<>();
+        List<OrderItem> lineItems = new ArrayList<>();
+        BigDecimal grandTotal = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+        for (OrderLineRequest line : request.items()) {
+            if (!seenMealTypeIds.add(line.mealTypeId())) {
+                throw new BusinessRuleException("Duplicate mealTypeId in order: " + line.mealTypeId());
+            }
+
+            MealType mealType = mealTypeService.findEntityById(line.mealTypeId());
+            if (!mealType.getCentre().getId().equals(centreId)) {
+                throw new BusinessRuleException(
+                        "Meal type " + mealType.getId() + " does not belong to centre " + centreId);
+            }
+            if (!mealType.isActive()) {
+                log.warn("Rejected order for inactive mealType id={} name='{}' centreId={}",
+                        mealType.getId(), mealType.getName(), centreId);
+                throw new BusinessRuleException(
+                        "Meal type '" + mealType.getName() + "' is inactive and cannot be ordered");
+            }
+
+            BigDecimal lineTotal = mealType.getPriceInr()
+                    .multiply(BigDecimal.valueOf(line.quantity()))
+                    .setScale(2, RoundingMode.HALF_UP);
+            grandTotal = grandTotal.add(lineTotal);
+
+            lineItems.add(new OrderItem(
+                    mealType,
+                    mealType.getName(),
+                    mealType.getPriceInr(),
+                    line.quantity(),
+                    lineTotal
+            ));
+        }
+
+        String couponCode = generateUniqueCouponCode(request.mealDate());
+        MealOrder order = new MealOrder(
+                centre,
+                couponCode,
+                request.pilgrimName().trim(),
+                normalizedPhone,
+                request.diningHall().trim(),
+                request.mealDate(),
+                grandTotal,
+                Instant.now(clock)
+        );
+        lineItems.forEach(order::addItem);
+
+        MealOrder saved = orderRepository.save(order);
+        log.info("Placed order id={} coupon={} centreId={} mealDate={} items={} totalInr={}",
+                saved.getId(), saved.getCouponCode(), centreId,
+                saved.getMealDate(), saved.getItems().size(), saved.getTotalAmountInr());
+
+        return OrderResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getById(Long orderId) {
+        MealOrder order = orderRepository.findWithDetailsById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
+        return OrderResponse.from(order);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getByCouponCode(String couponCode) {
+        MealOrder order = orderRepository.findWithDetailsByCouponCodeIgnoreCase(couponCode.trim())
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with coupon code: " + couponCode));
+        return OrderResponse.from(order);
+    }
+
+    private String generateUniqueCouponCode(LocalDate mealDate) {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            String candidate = couponCodeGenerator.generate(mealDate);
+            if (!orderRepository.existsByCouponCode(candidate)) {
+                return candidate;
+            }
+        }
+        throw new IllegalStateException("Unable to generate a unique coupon code");
+    }
+
+    private static String normalizePhone(String rawPhone) {
+        String normalized = rawPhone.trim().replaceAll("[\\s-]+", "");
+        if (normalized.length() < 7) {
+            throw new BusinessRuleException("Phone number must contain at least 7 digits");
+        }
+        return normalized;
+    }
+}
