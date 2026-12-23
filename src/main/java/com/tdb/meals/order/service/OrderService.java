@@ -8,10 +8,13 @@ import com.tdb.meals.meal.domain.MealType;
 import com.tdb.meals.meal.service.MealTypeService;
 import com.tdb.meals.order.api.OrderDtos.OrderLineRequest;
 import com.tdb.meals.order.api.OrderDtos.OrderResponse;
+import com.tdb.meals.order.api.OrderDtos.PagedResponse;
 import com.tdb.meals.order.api.OrderDtos.PlaceOrderRequest;
 import com.tdb.meals.order.domain.MealOrder;
 import com.tdb.meals.order.domain.MealOrderRepository;
 import com.tdb.meals.order.domain.OrderItem;
+import com.tdb.meals.order.domain.OrderStatus;
+import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -20,8 +23,16 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -135,6 +146,65 @@ public class OrderService {
         return OrderResponse.from(order);
     }
 
+    @Transactional(readOnly = true)
+    public PagedResponse<OrderResponse> searchOrders(
+            Long centreId, LocalDate date, OrderStatus status, String phoneNumber, int page, int size) {
+        centreService.findEntityById(centreId);
+
+        String normalizedPhone =
+                (phoneNumber != null && !phoneNumber.isBlank()) ? normalizePhoneForSearch(phoneNumber) : null;
+
+        Specification<MealOrder> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("centre").get("id"), centreId));
+            if (date != null) {
+                predicates.add(cb.equal(root.get("mealDate"), date));
+            }
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (normalizedPhone != null) {
+                predicates.add(cb.equal(root.get("phoneNumber"), normalizedPhone));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
+        Page<MealOrder> pageResult = orderRepository.findAll(spec, pageable);
+
+        List<OrderResponse> content = List.of();
+        if (!pageResult.isEmpty()) {
+            List<Long> orderedIds =
+                    pageResult.getContent().stream().map(MealOrder::getId).toList();
+            Map<Long, MealOrder> detailedById = orderRepository.findWithDetailsByIdIn(orderedIds).stream()
+                    .collect(Collectors.toMap(MealOrder::getId, Function.identity()));
+            content = orderedIds.stream()
+                    .map(detailedById::get)
+                    .map(OrderResponse::from)
+                    .toList();
+        }
+
+        log.info(
+                "Searched orders centreId={} date={} status={} phoneProvided={} page={} size={} returned={} total={}",
+                centreId,
+                date,
+                status,
+                normalizedPhone != null,
+                page,
+                size,
+                content.size(),
+                pageResult.getTotalElements());
+
+        return new PagedResponse<>(
+                content,
+                pageResult.getNumber(),
+                pageResult.getSize(),
+                pageResult.getTotalElements(),
+                pageResult.getTotalPages(),
+                pageResult.isFirst(),
+                pageResult.isLast());
+    }
+
     private String generateUniqueCouponCode(LocalDate mealDate) {
         for (int attempt = 0; attempt < 5; attempt++) {
             String candidate = couponCodeGenerator.generate(mealDate);
@@ -149,6 +219,14 @@ public class OrderService {
         String normalized = rawPhone.trim().replaceAll("[\\s-]+", "");
         if (normalized.length() < 7) {
             throw new BusinessRuleException("Phone number must contain at least 7 digits");
+        }
+        return normalized;
+    }
+
+    private static String normalizePhoneForSearch(String rawPhone) {
+        String normalized = rawPhone.trim().replaceAll("[\\s-]+", "");
+        if (normalized.isEmpty()) {
+            throw new BusinessRuleException("Phone number search filter must contain digits");
         }
         return normalized;
     }

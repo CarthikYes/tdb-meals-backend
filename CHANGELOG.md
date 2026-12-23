@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23 (P2 – Order Search)
+
+### Added
+- **Flyway Composite Indexes (`V3__p2_order_search_indexes.sql`):** Added `idx_orders_centre_date_status_id`, `idx_orders_centre_phone_id`, `idx_orders_centre_status_id`, and `idx_orders_centre_id` to keep centre/date/status/phone queries index-backed at scale.
+- **Paginated Centre Order Search (`GET /api/v1/centres/{centreId}/orders`):**
+  - Supports optional `date`, `status`, and `phoneNumber` filters with `page` (`>= 0`, default `0`) and `size` (`1..100`, default `20`).
+  - Uses deterministic `ORDER BY id DESC` pagination and two-step batch loading (`findWithDetailsByIdIn`) to avoid N+1 queries and in-memory collection pagination.
+- **Automated Tests:** `P2OrderSearchIntegrationTest` covering phone search isolation, multi-page stability without repeats/gaps, pagination validation, and H2 `EXPLAIN` index usage verification.
+
 ## [0.1.0] - 2026-12-23 (P1 – Meals and Orders API)
 
 ### Added
