@@ -35,4 +35,15 @@ class TdbMealsBackendApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Request-Id", matchesPattern("^[a-f0-9]{8}$")));
     }
+
+    @Test
+    void exposesOpenApiDocsAndSwaggerUi() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.title").value("TDB Meals Backend — Annadanam Coupon API"))
+                .andExpect(
+                        jsonPath("$.paths['/api/v1/centres/{centreId}/orders']").exists());
+
+        mockMvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+    }
 }
