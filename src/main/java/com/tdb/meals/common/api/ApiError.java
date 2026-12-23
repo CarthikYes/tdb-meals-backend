@@ -14,8 +14,7 @@ public record ApiError(
         String error,
         String message,
         String path,
-        List<FieldViolation> fieldErrors
-) {
-    public record FieldViolation(String field, String message) {
-    }
+        String requestId,
+        List<FieldViolation> fieldErrors) {
+    public record FieldViolation(String field, String message) {}
 }

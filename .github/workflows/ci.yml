@@ -1,0 +1,61 @@
+name: CI Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  spotless-and-tests:
+    name: Spotless & Test Coverage
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Run Spotless check, tests, and JaCoCo coverage check
+        run: ./mvnw -B spotless:check test
+
+      - name: Report test coverage percentage
+        if: always()
+        run: |
+          CSV="target/site/jacoco/jacoco.csv"
+          if [ -f "$CSV" ]; then
+            awk -F',' '
+              NR > 1 {
+                inst_m += $4; inst_c += $5;
+                br_m   += $6; br_c   += $7;
+                line_m += $8; line_c += $9;
+              }
+              END {
+                inst_t = inst_m + inst_c;
+                br_t   = br_m + br_c;
+                line_t = line_m + line_c;
+                inst_p = inst_t > 0 ? (100.0 * inst_c / inst_t) : 0;
+                br_p   = br_t   > 0 ? (100.0 * br_c   / br_t)   : 0;
+                line_p = line_t > 0 ? (100.0 * line_c / line_t) : 0;
+                printf "Line Coverage: %.2f%% (%d/%d)\n", line_p, line_c, line_t;
+                printf "Branch Coverage: %.2f%% (%d/%d)\n", br_p, br_c, br_t;
+                printf "Instruction Coverage: %.2f%% (%d/%d)\n", inst_p, inst_c, inst_t;
+                if (ENVIRON["GITHUB_STEP_SUMMARY"] != "") {
+                  print "## Test Coverage Summary (JaCoCo)" >> ENVIRON["GITHUB_STEP_SUMMARY"];
+                  print "| Metric | Covered | Total | Percentage |" >> ENVIRON["GITHUB_STEP_SUMMARY"];
+                  print "| :--- | ---: | ---: | ---: |" >> ENVIRON["GITHUB_STEP_SUMMARY"];
+                  printf "| **Line** | %d | %d | **%.2f%%** |\n", line_c, line_t, line_p >> ENVIRON["GITHUB_STEP_SUMMARY"];
+                  printf "| **Branch** | %d | %d | **%.2f%%** |\n", br_c, br_t, br_p >> ENVIRON["GITHUB_STEP_SUMMARY"];
+                  printf "| **Instruction** | %d | %d | **%.2f%%** |\n", inst_c, inst_t, inst_p >> ENVIRON["GITHUB_STEP_SUMMARY"];
+                }
+              }
+            ' "$CSV"
+          else
+            echo "JaCoCo report not found at $CSV"
+          fi
