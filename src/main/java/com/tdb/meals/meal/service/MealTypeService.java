@@ -88,6 +88,9 @@ public class MealTypeService {
     public MealTypeResponse update(Long mealTypeId, UpdateMealTypeRequest request) {
         MealType mealType = findEntityById(mealTypeId);
         boolean clearLimit = Boolean.TRUE.equals(request.clearDailyLimit());
+        if (clearLimit && request.dailyLimit() != null) {
+            throw new BusinessRuleException("Cannot specify both dailyLimit and clearDailyLimit=true");
+        }
         if (request.name() == null
                 && request.price() == null
                 && request.active() == null

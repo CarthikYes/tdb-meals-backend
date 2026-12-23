@@ -91,6 +91,16 @@ class P3DailyLimitsIntegrationTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         """
+                                { "dailyLimit": 10, "clearDailyLimit": true }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("Cannot specify both")));
+
+        mockMvc.perform(
+                        patch("/api/v1/meal-types/{id}", thaliId)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
                                 { "clearDailyLimit": true }
                                 """))
                 .andExpect(status().isOk())
