@@ -1,10 +1,12 @@
 package com.tdb.meals.meal.api;
 
 import com.tdb.meals.meal.api.MealTypeDtos.CreateMealTypeRequest;
+import com.tdb.meals.meal.api.MealTypeDtos.MealAvailabilityResponse;
 import com.tdb.meals.meal.api.MealTypeDtos.MealTypeResponse;
 import com.tdb.meals.meal.api.MealTypeDtos.UpdateMealTypeRequest;
 import com.tdb.meals.meal.service.MealTypeService;
 import jakarta.validation.Valid;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -49,5 +51,11 @@ public class MealTypeController {
     public MealTypeResponse updateMealType(
             @PathVariable Long mealTypeId, @Valid @RequestBody UpdateMealTypeRequest request) {
         return mealTypeService.update(mealTypeId, request);
+    }
+
+    @GetMapping("/meal-types/{mealTypeId}/availability")
+    public MealAvailabilityResponse getAvailability(
+            @PathVariable Long mealTypeId, @RequestParam(required = false) LocalDate date) {
+        return mealTypeService.getAvailability(mealTypeId, date);
     }
 }
