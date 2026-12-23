@@ -66,6 +66,12 @@ public class MealOrder {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Column(name = "cancellation_reason", length = 255)
+    private String cancellationReason;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<OrderItem> items = new ArrayList<>();
@@ -93,5 +99,11 @@ public class MealOrder {
     public void addItem(OrderItem item) {
         items.add(item);
         item.assignOrder(this);
+    }
+
+    public void cancel(Instant cancelledAt, String reason) {
+        this.status = OrderStatus.CANCELLED;
+        this.cancelledAt = cancelledAt;
+        this.cancellationReason = reason;
     }
 }
