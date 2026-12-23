@@ -67,6 +67,8 @@ public final class OrderDtos {
             BigDecimal totalAmount,
             String currency,
             Instant createdAt,
+            Instant cancelledAt,
+            String cancellationReason,
             List<OrderItemResponse> items) {
         public static OrderResponse from(MealOrder order) {
             return new OrderResponse(
@@ -83,9 +85,28 @@ public final class OrderDtos {
                     order.getTotalAmountInr(),
                     "INR",
                     order.getCreatedAt(),
+                    order.getCancelledAt(),
+                    order.getCancellationReason(),
                     order.getItems().stream().map(OrderItemResponse::from).toList());
         }
     }
+
+    public record CancelOrderRequest(
+            @Size(max = 255, message = "Cancellation reason must be at most 255 characters") String reason) {}
+
+    public record MealCollectionSummary(Long mealTypeId, String mealName, long count, BigDecimal totalAmount) {}
+
+    public record DailyCollectionReportResponse(
+            Long centreId,
+            String centreCode,
+            String centreName,
+            LocalDate date,
+            String timezone,
+            String currency,
+            long confirmedOrderCount,
+            long totalMealCount,
+            BigDecimal totalAmount,
+            List<MealCollectionSummary> mealTypes) {}
 
     public record PagedResponse<T>(
             List<T> content, int page, int size, long totalElements, int totalPages, boolean first, boolean last) {}
