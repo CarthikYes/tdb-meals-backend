@@ -18,51 +18,38 @@ import java.util.List;
 
 public final class OrderDtos {
 
-    private OrderDtos() {
-    }
+    private OrderDtos() {}
 
     public record PlaceOrderRequest(
             @NotBlank(message = "Pilgrim name is required")
-            @Size(max = 120, message = "Pilgrim name must be at most 120 characters")
-            String pilgrimName,
+                    @Size(max = 120, message = "Pilgrim name must be at most 120 characters")
+                    String pilgrimName,
             @NotBlank(message = "Phone number is required")
-            @Pattern(regexp = "^[+]?[0-9\\- ]{7,20}$", message = "Phone number must contain 7 to 20 digits or formatting characters")
-            String phoneNumber,
+                    @Pattern(
+                            regexp = "^[+]?[0-9\\- ]{7,20}$",
+                            message = "Phone number must contain 7 to 20 digits or formatting characters")
+                    String phoneNumber,
             @NotBlank(message = "Dining hall is required")
-            @Size(max = 120, message = "Dining hall must be at most 120 characters")
-            String diningHall,
-            @NotNull(message = "Meal date is required")
-            LocalDate mealDate,
-            @NotEmpty(message = "At least one meal item is required")
-            @Valid
-            List<OrderLineRequest> items
-    ) {
-    }
+                    @Size(max = 120, message = "Dining hall must be at most 120 characters")
+                    String diningHall,
+            @NotNull(message = "Meal date is required") LocalDate mealDate,
+            @NotEmpty(message = "At least one meal item is required") @Valid List<OrderLineRequest> items) {}
 
     public record OrderLineRequest(
-            @NotNull(message = "Meal type id is required")
-            Long mealTypeId,
+            @NotNull(message = "Meal type id is required") Long mealTypeId,
             @Min(value = 1, message = "Quantity must be at least 1")
-            @Max(value = 1000, message = "Quantity per meal type cannot exceed 1000")
-            int quantity
-    ) {
-    }
+                    @Max(value = 1000, message = "Quantity per meal type cannot exceed 1000")
+                    int quantity) {}
 
     public record OrderItemResponse(
-            Long mealTypeId,
-            String mealName,
-            BigDecimal unitPrice,
-            int quantity,
-            BigDecimal lineTotal
-    ) {
+            Long mealTypeId, String mealName, BigDecimal unitPrice, int quantity, BigDecimal lineTotal) {
         public static OrderItemResponse from(OrderItem item) {
             return new OrderItemResponse(
                     item.getMealType().getId(),
                     item.getMealNameSnapshot(),
                     item.getUnitPriceInr(),
                     item.getQuantity(),
-                    item.getLineTotalInr()
-            );
+                    item.getLineTotalInr());
         }
     }
 
@@ -80,8 +67,7 @@ public final class OrderDtos {
             BigDecimal totalAmount,
             String currency,
             Instant createdAt,
-            List<OrderItemResponse> items
-    ) {
+            List<OrderItemResponse> items) {
         public static OrderResponse from(MealOrder order) {
             return new OrderResponse(
                     order.getId(),
@@ -97,8 +83,7 @@ public final class OrderDtos {
                     order.getTotalAmountInr(),
                     "INR",
                     order.getCreatedAt(),
-                    order.getItems().stream().map(OrderItemResponse::from).toList()
-            );
+                    order.getItems().stream().map(OrderItemResponse::from).toList());
         }
     }
 }

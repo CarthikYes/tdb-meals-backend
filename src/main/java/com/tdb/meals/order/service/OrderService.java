@@ -44,8 +44,7 @@ public class OrderService {
             CentreService centreService,
             MealTypeService mealTypeService,
             CouponCodeGenerator couponCodeGenerator,
-            Clock clock
-    ) {
+            Clock clock) {
         this.orderRepository = orderRepository;
         this.centreService = centreService;
         this.mealTypeService = mealTypeService;
@@ -77,8 +76,11 @@ public class OrderService {
                         "Meal type " + mealType.getId() + " does not belong to centre " + centreId);
             }
             if (!mealType.isActive()) {
-                log.warn("Rejected order for inactive mealType id={} name='{}' centreId={}",
-                        mealType.getId(), mealType.getName(), centreId);
+                log.warn(
+                        "Rejected order for inactive mealType id={} name='{}' centreId={}",
+                        mealType.getId(),
+                        mealType.getName(),
+                        centreId);
                 throw new BusinessRuleException(
                         "Meal type '" + mealType.getName() + "' is inactive and cannot be ordered");
             }
@@ -88,13 +90,8 @@ public class OrderService {
                     .setScale(2, RoundingMode.HALF_UP);
             grandTotal = grandTotal.add(lineTotal);
 
-            lineItems.add(new OrderItem(
-                    mealType,
-                    mealType.getName(),
-                    mealType.getPriceInr(),
-                    line.quantity(),
-                    lineTotal
-            ));
+            lineItems.add(
+                    new OrderItem(mealType, mealType.getName(), mealType.getPriceInr(), line.quantity(), lineTotal));
         }
 
         String couponCode = generateUniqueCouponCode(request.mealDate());
@@ -106,28 +103,34 @@ public class OrderService {
                 request.diningHall().trim(),
                 request.mealDate(),
                 grandTotal,
-                Instant.now(clock)
-        );
+                Instant.now(clock));
         lineItems.forEach(order::addItem);
 
         MealOrder saved = orderRepository.save(order);
-        log.info("Placed order id={} coupon={} centreId={} mealDate={} items={} totalInr={}",
-                saved.getId(), saved.getCouponCode(), centreId,
-                saved.getMealDate(), saved.getItems().size(), saved.getTotalAmountInr());
+        log.info(
+                "Placed order id={} coupon={} centreId={} mealDate={} items={} totalInr={}",
+                saved.getId(),
+                saved.getCouponCode(),
+                centreId,
+                saved.getMealDate(),
+                saved.getItems().size(),
+                saved.getTotalAmountInr());
 
         return OrderResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
     public OrderResponse getById(Long orderId) {
-        MealOrder order = orderRepository.findWithDetailsById(orderId)
+        MealOrder order = orderRepository
+                .findWithDetailsById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
         return OrderResponse.from(order);
     }
 
     @Transactional(readOnly = true)
     public OrderResponse getByCouponCode(String couponCode) {
-        MealOrder order = orderRepository.findWithDetailsByCouponCodeIgnoreCase(couponCode.trim())
+        MealOrder order = orderRepository
+                .findWithDetailsByCouponCodeIgnoreCase(couponCode.trim())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with coupon code: " + couponCode));
         return OrderResponse.from(order);
     }

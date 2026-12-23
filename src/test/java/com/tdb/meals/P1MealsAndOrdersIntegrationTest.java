@@ -45,7 +45,8 @@ class P1MealsAndOrdersIntegrationTest {
         Long breakfastId = createMealType(centreId, "Breakfast", "40.00", true);
         LocalDate mealDate = LocalDate.now(clock).plusDays(1);
 
-        String orderPayload = """
+        String orderPayload =
+                """
                 {
                   "pilgrimName": "Devotee Arun",
                   "phoneNumber": "+91 98765-43210",
@@ -56,7 +57,8 @@ class P1MealsAndOrdersIntegrationTest {
                     { "mealTypeId": %d, "quantity": 1 }
                   ]
                 }
-                """.formatted(mealDate, lunchId, breakfastId);
+                """
+                        .formatted(mealDate, lunchId, breakfastId);
 
         MvcResult createResult = mockMvc.perform(post("/api/v1/centres/{centreId}/orders", centreId)
                         .header("X-Request-Id", "req-p1-160")
@@ -78,9 +80,11 @@ class P1MealsAndOrdersIntegrationTest {
         String couponCode = created.get("couponCode").asText();
 
         // Update meal price afterwards and confirm historical order total remains 160.00
-        mockMvc.perform(patch("/api/v1/meal-types/{id}", lunchId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+        mockMvc.perform(
+                        patch("/api/v1/meal-types/{id}", lunchId)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
                                 { "price": 75.00 }
                                 """))
                 .andExpect(status().isOk())
@@ -103,7 +107,8 @@ class P1MealsAndOrdersIntegrationTest {
         Long dinnerId = createMealType(centreId, "Dinner", "50.00", false);
         LocalDate mealDate = LocalDate.now(clock);
 
-        String orderPayload = """
+        String orderPayload =
+                """
                 {
                   "pilgrimName": "Devotee Meera",
                   "phoneNumber": "9876543211",
@@ -113,7 +118,8 @@ class P1MealsAndOrdersIntegrationTest {
                     { "mealTypeId": %d, "quantity": 1 }
                   ]
                 }
-                """.formatted(mealDate, dinnerId);
+                """
+                        .formatted(mealDate, dinnerId);
 
         mockMvc.perform(post("/api/v1/centres/{centreId}/orders", centreId)
                         .header("X-Request-Id", "req-inactive")
@@ -138,7 +144,8 @@ class P1MealsAndOrdersIntegrationTest {
         // 1. Validation error (missing pilgrimName & quantity 0)
         mockMvc.perform(post("/api/v1/centres/{centreId}/orders", centreA)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                        .content(
+                                """
                                 {
                                   "pilgrimName": "",
                                   "phoneNumber": "9876543210",
@@ -146,7 +153,8 @@ class P1MealsAndOrdersIntegrationTest {
                                   "mealDate": "%s",
                                   "items": [{ "mealTypeId": %d, "quantity": 0 }]
                                 }
-                                """.formatted(today, mealInB)))
+                                """
+                                        .formatted(today, mealInB)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value("Validation failed"))
@@ -155,7 +163,8 @@ class P1MealsAndOrdersIntegrationTest {
         // 2. Cross-centre meal type rejected
         mockMvc.perform(post("/api/v1/centres/{centreId}/orders", centreA)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                        .content(
+                                """
                                 {
                                   "pilgrimName": "Devotee Kiran",
                                   "phoneNumber": "9876543210",
@@ -163,14 +172,16 @@ class P1MealsAndOrdersIntegrationTest {
                                   "mealDate": "%s",
                                   "items": [{ "mealTypeId": %d, "quantity": 1 }]
                                 }
-                                """.formatted(today, mealInB)))
+                                """
+                                        .formatted(today, mealInB)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message", containsString("does not belong to centre")));
 
         // 3. Past date rejected
         mockMvc.perform(post("/api/v1/centres/{centreId}/orders", centreB)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                        .content(
+                                """
                                 {
                                   "pilgrimName": "Devotee Kiran",
                                   "phoneNumber": "9876543210",
@@ -178,14 +189,16 @@ class P1MealsAndOrdersIntegrationTest {
                                   "mealDate": "%s",
                                   "items": [{ "mealTypeId": %d, "quantity": 1 }]
                                 }
-                                """.formatted(today.minusDays(1), mealInB)))
+                                """
+                                        .formatted(today.minusDays(1), mealInB)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message", containsString("past")));
 
         // 4. Duplicate meal type in same order rejected
         mockMvc.perform(post("/api/v1/centres/{centreId}/orders", centreB)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                        .content(
+                                """
                                 {
                                   "pilgrimName": "Devotee Kiran",
                                   "phoneNumber": "9876543210",
@@ -196,7 +209,8 @@ class P1MealsAndOrdersIntegrationTest {
                                     { "mealTypeId": %d, "quantity": 2 }
                                   ]
                                 }
-                                """.formatted(today, mealInB, mealInB)))
+                                """
+                                        .formatted(today, mealInB, mealInB)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message", containsString("Duplicate mealTypeId")));
 
@@ -211,30 +225,40 @@ class P1MealsAndOrdersIntegrationTest {
     private Long createCentre(String code, String name, String location) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/centres")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                        .content(
+                                """
                                 {
                                   "code": "%s",
                                   "name": "%s",
                                   "location": "%s"
                                 }
-                                """.formatted(code, name, location)))
+                                """
+                                        .formatted(code, name, location)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+        return objectMapper
+                .readTree(result.getResponse().getContentAsString())
+                .get("id")
+                .asLong();
     }
 
     private Long createMealType(Long centreId, String name, String price, boolean active) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/centres/{centreId}/meal-types", centreId)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                        .content(
+                                """
                                 {
                                   "name": "%s",
                                   "price": %s,
                                   "active": %s
                                 }
-                                """.formatted(name, price, active)))
+                                """
+                                        .formatted(name, price, active)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+        return objectMapper
+                .readTree(result.getResponse().getContentAsString())
+                .get("id")
+                .asLong();
     }
 }

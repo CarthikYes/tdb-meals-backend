@@ -50,18 +50,15 @@ public class CentreService {
         }
 
         Centre saved = centreRepository.save(new Centre(
-                normalizedCode,
-                request.name().trim(),
-                request.location().trim(),
-                Instant.now(clock)
-        ));
+                normalizedCode, request.name().trim(), request.location().trim(), Instant.now(clock)));
         log.info("Created pilgrim centre id={} code={} name={}", saved.getId(), saved.getCode(), saved.getName());
         return CentreResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
     public Centre findEntityById(Long centreId) {
-        return centreRepository.findById(centreId)
+        return centreRepository
+                .findById(centreId)
                 .orElseThrow(() -> new ResourceNotFoundException("Centre not found with id: " + centreId));
     }
 }

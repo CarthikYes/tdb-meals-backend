@@ -78,8 +78,7 @@ public class MealOrder {
             String diningHall,
             LocalDate mealDate,
             BigDecimal totalAmountInr,
-            Instant createdAt
-    ) {
+            Instant createdAt) {
         this.centre = centre;
         this.couponCode = couponCode;
         this.pilgrimName = pilgrimName;

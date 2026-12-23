@@ -30,17 +30,13 @@ public class MealTypeController {
     @PostMapping("/centres/{centreId}/meal-types")
     @ResponseStatus(HttpStatus.CREATED)
     public MealTypeResponse createMealType(
-            @PathVariable Long centreId,
-            @Valid @RequestBody CreateMealTypeRequest request
-    ) {
+            @PathVariable Long centreId, @Valid @RequestBody CreateMealTypeRequest request) {
         return mealTypeService.create(centreId, request);
     }
 
     @GetMapping("/centres/{centreId}/meal-types")
     public List<MealTypeResponse> listMealTypes(
-            @PathVariable Long centreId,
-            @RequestParam(defaultValue = "false") boolean activeOnly
-    ) {
+            @PathVariable Long centreId, @RequestParam(defaultValue = "false") boolean activeOnly) {
         return mealTypeService.listByCentre(centreId, activeOnly);
     }
 
@@ -51,9 +47,7 @@ public class MealTypeController {
 
     @PatchMapping("/meal-types/{mealTypeId}")
     public MealTypeResponse updateMealType(
-            @PathVariable Long mealTypeId,
-            @Valid @RequestBody UpdateMealTypeRequest request
-    ) {
+            @PathVariable Long mealTypeId, @Valid @RequestBody UpdateMealTypeRequest request) {
         return mealTypeService.update(mealTypeId, request);
     }
 }

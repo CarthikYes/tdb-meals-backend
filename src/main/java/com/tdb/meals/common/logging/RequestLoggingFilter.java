@@ -27,11 +27,8 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
     private static final Pattern SAFE_REQUEST_ID = Pattern.compile("^[A-Za-z0-9._-]{1,64}$");
 
     @Override
-    protected void doFilterInternal(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            FilterChain filterChain
-    ) throws ServletException, IOException {
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException {
         String requestId = resolveRequestId(request.getHeader(REQUEST_ID_HEADER));
 
         long startNanos = System.nanoTime();
@@ -43,7 +40,8 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
         } finally {
             long durationMs = (System.nanoTime() - startNanos) / 1_000_000;
             if (!request.getRequestURI().startsWith("/h2-console")) {
-                log.info("HTTP {} {} -> {} ({} ms)",
+                log.info(
+                        "HTTP {} {} -> {} ({} ms)",
                         request.getMethod(),
                         request.getRequestURI(),
                         response.getStatus(),

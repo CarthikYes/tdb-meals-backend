@@ -28,7 +28,6 @@ public class HealthController {
                 "service", "tdb-meals-backend",
                 "currency", "INR",
                 "timezone", TimeConfig.IST_ZONE.getId(),
-                "timestamp", OffsetDateTime.now(clock)
-        );
+                "timestamp", OffsetDateTime.now(clock));
     }
 }

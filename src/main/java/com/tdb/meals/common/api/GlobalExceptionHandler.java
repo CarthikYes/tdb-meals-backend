@@ -36,10 +36,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiError> handleValidation(
-            MethodArgumentNotValidException ex,
-            HttpServletRequest request
-    ) {
+    public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest request) {
         List<FieldViolation> violations = ex.getBindingResult().getFieldErrors().stream()
                 .map(err -> new FieldViolation(err.getField(), err.getDefaultMessage()))
                 .toList();
@@ -49,9 +46,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiError> handleConstraintViolation(
-            ConstraintViolationException ex,
-            HttpServletRequest request
-    ) {
+            ConstraintViolationException ex, HttpServletRequest request) {
         List<FieldViolation> violations = ex.getConstraintViolations().stream()
                 .map(v -> new FieldViolation(v.getPropertyPath().toString(), v.getMessage()))
                 .toList();
@@ -60,13 +55,14 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({
-            HttpMessageNotReadableException.class,
-            MethodArgumentTypeMismatchException.class,
-            MissingServletRequestParameterException.class
+        HttpMessageNotReadableException.class,
+        MethodArgumentTypeMismatchException.class,
+        MissingServletRequestParameterException.class
     })
     public ResponseEntity<ApiError> handleBadPayload(Exception ex, HttpServletRequest request) {
         log.warn("Malformed request on {}: {}", request.getRequestURI(), ex.getMessage());
-        return build(HttpStatus.BAD_REQUEST, "Malformed request payload or parameter", request.getRequestURI(), List.of());
+        return build(
+                HttpStatus.BAD_REQUEST, "Malformed request payload or parameter", request.getRequestURI(), List.of());
     }
 
     @ExceptionHandler({BusinessRuleException.class, IllegalArgumentException.class})
@@ -94,11 +90,7 @@ public class GlobalExceptionHandler {
     }
 
     protected ResponseEntity<ApiError> build(
-            HttpStatus status,
-            String message,
-            String path,
-            List<FieldViolation> violations
-    ) {
+            HttpStatus status, String message, String path, List<FieldViolation> violations) {
         ApiError body = new ApiError(
                 OffsetDateTime.now(clock),
                 status.value(),
@@ -106,8 +98,7 @@ public class GlobalExceptionHandler {
                 message,
                 path,
                 MDC.get(RequestLoggingFilter.MDC_KEY),
-                violations
-        );
+                violations);
         return ResponseEntity.status(status).body(body);
     }
 }

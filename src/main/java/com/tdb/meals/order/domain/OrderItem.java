@@ -53,8 +53,7 @@ public class OrderItem {
             String mealNameSnapshot,
             BigDecimal unitPriceInr,
             int quantity,
-            BigDecimal lineTotalInr
-    ) {
+            BigDecimal lineTotalInr) {
         this.mealType = mealType;
         this.mealNameSnapshot = mealNameSnapshot;
         this.unitPriceInr = unitPriceInr;

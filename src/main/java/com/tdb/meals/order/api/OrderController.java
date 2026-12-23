@@ -25,10 +25,7 @@ public class OrderController {
 
     @PostMapping("/centres/{centreId}/orders")
     @ResponseStatus(HttpStatus.CREATED)
-    public OrderResponse placeOrder(
-            @PathVariable Long centreId,
-            @Valid @RequestBody PlaceOrderRequest request
-    ) {
+    public OrderResponse placeOrder(@PathVariable Long centreId, @Valid @RequestBody PlaceOrderRequest request) {
         return orderService.placeOrder(centreId, request);
     }
 

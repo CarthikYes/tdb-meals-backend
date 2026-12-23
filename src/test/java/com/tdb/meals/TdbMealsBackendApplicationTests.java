@@ -31,8 +31,7 @@ class TdbMealsBackendApplicationTests {
 
     @Test
     void sanitizesUnsafeRequestIdHeader() throws Exception {
-        mockMvc.perform(get("/api/v1/health")
-                        .header("X-Request-Id", "bad header\r\ninjection"))
+        mockMvc.perform(get("/api/v1/health").header("X-Request-Id", "bad header\r\ninjection"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Request-Id", matchesPattern("^[a-f0-9]{8}$")));
     }

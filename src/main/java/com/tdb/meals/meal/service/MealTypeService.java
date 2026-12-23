@@ -30,11 +30,7 @@ public class MealTypeService {
     private final CentreService centreService;
     private final Clock clock;
 
-    public MealTypeService(
-            MealTypeRepository mealTypeRepository,
-            CentreService centreService,
-            Clock clock
-    ) {
+    public MealTypeService(MealTypeRepository mealTypeRepository, CentreService centreService, Clock clock) {
         this.mealTypeRepository = mealTypeRepository;
         this.centreService = centreService;
         this.clock = clock;
@@ -45,17 +41,21 @@ public class MealTypeService {
         Centre centre = centreService.findEntityById(centreId);
         String trimmedName = request.name().trim();
         if (mealTypeRepository.existsByCentreIdAndNameIgnoreCase(centreId, trimmedName)) {
-            throw new ConflictException(
-                    "Meal type '" + trimmedName + "' already exists for centre " + centreId);
+            throw new ConflictException("Meal type '" + trimmedName + "' already exists for centre " + centreId);
         }
 
         boolean active = request.active() == null || request.active();
         BigDecimal normalizedPrice = request.price().setScale(2, RoundingMode.UNNECESSARY);
-        MealType saved = mealTypeRepository.save(
-                new MealType(centre, trimmedName, normalizedPrice, active, Instant.now(clock)));
+        MealType saved =
+                mealTypeRepository.save(new MealType(centre, trimmedName, normalizedPrice, active, Instant.now(clock)));
 
-        log.info("Created mealType id={} centreId={} name='{}' priceInr={} active={}",
-                saved.getId(), centreId, saved.getName(), saved.getPriceInr(), saved.isActive());
+        log.info(
+                "Created mealType id={} centreId={} name='{}' priceInr={} active={}",
+                saved.getId(),
+                centreId,
+                saved.getName(),
+                saved.getPriceInr(),
+                saved.isActive());
         return MealTypeResponse.from(saved);
     }
 
@@ -88,24 +88,27 @@ public class MealTypeService {
             }
             Long centreId = mealType.getCentre().getId();
             if (mealTypeRepository.existsByCentreIdAndNameIgnoreCaseAndIdNot(centreId, updatedName, mealTypeId)) {
-                throw new ConflictException(
-                        "Meal type '" + updatedName + "' already exists for centre " + centreId);
+                throw new ConflictException("Meal type '" + updatedName + "' already exists for centre " + centreId);
             }
         }
 
-        BigDecimal updatedPrice = request.price() != null
-                ? request.price().setScale(2, RoundingMode.UNNECESSARY)
-                : null;
+        BigDecimal updatedPrice =
+                request.price() != null ? request.price().setScale(2, RoundingMode.UNNECESSARY) : null;
 
         mealType.updateDetails(updatedName, updatedPrice, request.active(), Instant.now(clock));
-        log.info("Updated mealType id={} name='{}' priceInr={} active={}",
-                mealType.getId(), mealType.getName(), mealType.getPriceInr(), mealType.isActive());
+        log.info(
+                "Updated mealType id={} name='{}' priceInr={} active={}",
+                mealType.getId(),
+                mealType.getName(),
+                mealType.getPriceInr(),
+                mealType.isActive());
         return MealTypeResponse.from(mealType);
     }
 
     @Transactional(readOnly = true)
     public MealType findEntityById(Long mealTypeId) {
-        return mealTypeRepository.findById(mealTypeId)
+        return mealTypeRepository
+                .findById(mealTypeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Meal type not found with id: " + mealTypeId));
     }
 }
