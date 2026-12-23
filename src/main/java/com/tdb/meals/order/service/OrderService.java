@@ -3,7 +3,10 @@ package com.tdb.meals.order.service;
 import com.tdb.meals.centre.domain.Centre;
 import com.tdb.meals.centre.service.CentreService;
 import com.tdb.meals.common.exception.BusinessRuleException;
+import com.tdb.meals.common.exception.ConflictException;
 import com.tdb.meals.common.exception.ResourceNotFoundException;
+import com.tdb.meals.meal.domain.MealDailyUsage;
+import com.tdb.meals.meal.domain.MealDailyUsageRepository;
 import com.tdb.meals.meal.domain.MealType;
 import com.tdb.meals.meal.service.MealTypeService;
 import com.tdb.meals.order.api.OrderDtos.OrderLineRequest;
@@ -21,6 +24,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +52,7 @@ public class OrderService {
     private final MealOrderRepository orderRepository;
     private final CentreService centreService;
     private final MealTypeService mealTypeService;
+    private final MealDailyUsageRepository mealDailyUsageRepository;
     private final CouponCodeGenerator couponCodeGenerator;
     private final Clock clock;
 
@@ -54,11 +60,13 @@ public class OrderService {
             MealOrderRepository orderRepository,
             CentreService centreService,
             MealTypeService mealTypeService,
+            MealDailyUsageRepository mealDailyUsageRepository,
             CouponCodeGenerator couponCodeGenerator,
             Clock clock) {
         this.orderRepository = orderRepository;
         this.centreService = centreService;
         this.mealTypeService = mealTypeService;
+        this.mealDailyUsageRepository = mealDailyUsageRepository;
         this.couponCodeGenerator = couponCodeGenerator;
         this.clock = clock;
     }
@@ -73,15 +81,20 @@ public class OrderService {
 
         String normalizedPhone = normalizePhone(request.phoneNumber());
         Set<Long> seenMealTypeIds = new HashSet<>();
-        List<OrderItem> lineItems = new ArrayList<>();
-        BigDecimal grandTotal = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-
         for (OrderLineRequest line : request.items()) {
             if (!seenMealTypeIds.add(line.mealTypeId())) {
                 throw new BusinessRuleException("Duplicate mealTypeId in order: " + line.mealTypeId());
             }
+        }
 
-            MealType mealType = mealTypeService.findEntityById(line.mealTypeId());
+        // Lock MealType rows in ascending ID order to prevent deadlocks across concurrent multi-item orders
+        List<OrderLineRequest> sortedLines = request.items().stream()
+                .sorted(Comparator.comparing(OrderLineRequest::mealTypeId))
+                .toList();
+
+        Map<Long, MealType> lockedMeals = new HashMap<>();
+        for (OrderLineRequest line : sortedLines) {
+            MealType mealType = mealTypeService.findEntityByIdForUpdate(line.mealTypeId());
             if (!mealType.getCentre().getId().equals(centreId)) {
                 throw new BusinessRuleException(
                         "Meal type " + mealType.getId() + " does not belong to centre " + centreId);
@@ -96,11 +109,38 @@ public class OrderService {
                         "Meal type '" + mealType.getName() + "' is inactive and cannot be ordered");
             }
 
+            MealDailyUsage usage = mealDailyUsageRepository
+                    .findByMealTypeIdAndMealDate(mealType.getId(), request.mealDate())
+                    .orElseGet(() -> new MealDailyUsage(mealType, request.mealDate(), 0));
+
+            if (mealType.getDailyLimit() != null
+                    && usage.getBookedCount() + line.quantity() > mealType.getDailyLimit()) {
+                int remaining = Math.max(0, mealType.getDailyLimit() - usage.getBookedCount());
+                log.warn(
+                        "Daily limit exceeded for mealType id={} date={} limit={} booked={} requested={}",
+                        mealType.getId(),
+                        request.mealDate(),
+                        mealType.getDailyLimit(),
+                        usage.getBookedCount(),
+                        line.quantity());
+                throw new ConflictException("Daily limit exceeded for '" + mealType.getName() + "' on "
+                        + request.mealDate() + ": requested " + line.quantity() + ", remaining " + remaining
+                        + " (limit " + mealType.getDailyLimit() + ")");
+            }
+
+            usage.incrementBooked(line.quantity());
+            mealDailyUsageRepository.save(usage);
+            lockedMeals.put(mealType.getId(), mealType);
+        }
+
+        List<OrderItem> lineItems = new ArrayList<>();
+        BigDecimal grandTotal = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        for (OrderLineRequest line : request.items()) {
+            MealType mealType = lockedMeals.get(line.mealTypeId());
             BigDecimal lineTotal = mealType.getPriceInr()
                     .multiply(BigDecimal.valueOf(line.quantity()))
                     .setScale(2, RoundingMode.HALF_UP);
             grandTotal = grandTotal.add(lineTotal);
-
             lineItems.add(
                     new OrderItem(mealType, mealType.getName(), mealType.getPriceInr(), line.quantity(), lineTotal));
         }
