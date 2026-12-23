@@ -104,3 +104,5 @@ Each problem is built in its own feature branch, reviewed via line comments, and
 | **P2** | Order Search (Indexed centre/date/status/phone queries + stable pagination + Flyway migrations) | `feature/p2-order-search` | _Pending_ | 🟡 Planned |
 | **P3** | Daily Limits (Optional per-meal daily caps safe under concurrent online & counter orders) | `feature/p3-daily-limits` | _Pending_ | 🟡 Planned |
 | **P4** | Cancellation & Daily Collection (Free daily limit on cancel + paisa-exact IST daily report) | `feature/p4-cancellation-collection` | _Pending_ | 🟡 Planned |
+
+See [CHANGELOG.md](CHANGELOG.md) for detailed release notes per problem.
