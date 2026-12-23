@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
@@ -23,6 +24,7 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
 
     public static final String REQUEST_ID_HEADER = "X-Request-Id";
     public static final String MDC_KEY = "requestId";
+    private static final Pattern SAFE_REQUEST_ID = Pattern.compile("^[A-Za-z0-9._-]{1,64}$");
 
     @Override
     protected void doFilterInternal(
@@ -30,10 +32,7 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
-        String incoming = request.getHeader(REQUEST_ID_HEADER);
-        String requestId = (incoming != null && !incoming.isBlank())
-                ? incoming.trim()
-                : UUID.randomUUID().toString().substring(0, 8);
+        String requestId = resolveRequestId(request.getHeader(REQUEST_ID_HEADER));
 
         long startNanos = System.nanoTime();
         MDC.put(MDC_KEY, requestId);
@@ -52,5 +51,15 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
             }
             MDC.remove(MDC_KEY);
         }
+    }
+
+    private static String resolveRequestId(String incoming) {
+        if (incoming != null) {
+            String trimmed = incoming.trim();
+            if (SAFE_REQUEST_ID.matcher(trimmed).matches()) {
+                return trimmed;
+            }
+        }
+        return UUID.randomUUID().toString().substring(0, 8);
     }
 }

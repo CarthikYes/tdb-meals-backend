@@ -1,6 +1,8 @@
 package com.tdb.meals;
 
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -25,5 +27,13 @@ class TdbMealsBackendApplicationTests {
                 .andExpect(jsonPath("$.service").value("tdb-meals-backend"))
                 .andExpect(jsonPath("$.currency").value("INR"))
                 .andExpect(jsonPath("$.timezone").value("Asia/Kolkata"));
+    }
+
+    @Test
+    void sanitizesUnsafeRequestIdHeader() throws Exception {
+        mockMvc.perform(get("/api/v1/health")
+                        .header("X-Request-Id", "bad header\r\ninjection"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Request-Id", matchesPattern("^[a-f0-9]{8}$")));
     }
 }
