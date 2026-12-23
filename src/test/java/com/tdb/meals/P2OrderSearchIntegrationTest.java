@@ -135,6 +135,11 @@ class P2OrderSearchIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.fieldErrors", hasSize(1)));
+
+        mockMvc.perform(get("/api/v1/centres/1/orders").param("phoneNumber", "---"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Phone number search filter must contain digits"));
     }
 
     private List<Long> fetchPageIds(Long centreId, int page, int size) throws Exception {

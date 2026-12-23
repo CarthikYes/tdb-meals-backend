@@ -224,6 +224,10 @@ public class OrderService {
     }
 
     private static String normalizePhoneForSearch(String rawPhone) {
-        return rawPhone.trim().replaceAll("[\\s-]+", "");
+        String normalized = rawPhone.trim().replaceAll("[\\s-]+", "");
+        if (normalized.isEmpty()) {
+            throw new BusinessRuleException("Phone number search filter must contain digits");
+        }
+        return normalized;
     }
 }
