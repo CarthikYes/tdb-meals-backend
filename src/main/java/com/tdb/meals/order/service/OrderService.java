@@ -2,6 +2,7 @@ package com.tdb.meals.order.service;
 
 import com.tdb.meals.centre.domain.Centre;
 import com.tdb.meals.centre.service.CentreService;
+import com.tdb.meals.common.config.TimeConfig;
 import com.tdb.meals.common.exception.BusinessRuleException;
 import com.tdb.meals.common.exception.ConflictException;
 import com.tdb.meals.common.exception.ResourceNotFoundException;
@@ -9,12 +10,16 @@ import com.tdb.meals.meal.domain.MealDailyUsage;
 import com.tdb.meals.meal.domain.MealDailyUsageRepository;
 import com.tdb.meals.meal.domain.MealType;
 import com.tdb.meals.meal.service.MealTypeService;
+import com.tdb.meals.order.api.OrderDtos.CancelOrderRequest;
+import com.tdb.meals.order.api.OrderDtos.DailyCollectionReportResponse;
+import com.tdb.meals.order.api.OrderDtos.MealCollectionSummary;
 import com.tdb.meals.order.api.OrderDtos.OrderLineRequest;
 import com.tdb.meals.order.api.OrderDtos.OrderResponse;
 import com.tdb.meals.order.api.OrderDtos.PagedResponse;
 import com.tdb.meals.order.api.OrderDtos.PlaceOrderRequest;
 import com.tdb.meals.order.domain.MealOrder;
 import com.tdb.meals.order.domain.MealOrderRepository;
+import com.tdb.meals.order.domain.MealOrderRepository.MealCollectionRow;
 import com.tdb.meals.order.domain.OrderItem;
 import com.tdb.meals.order.domain.OrderStatus;
 import jakarta.persistence.criteria.Predicate;
@@ -243,6 +248,181 @@ public class OrderService {
                 pageResult.getTotalPages(),
                 pageResult.isFirst(),
                 pageResult.isLast());
+    }
+
+    @Transactional
+    public OrderResponse cancelOrder(Long orderId, CancelOrderRequest request) {
+        MealOrder order = orderRepository
+                .findByIdForUpdate(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new ConflictException("Order " + orderId + " is already cancelled");
+        }
+
+        // Lock MealTypes in ascending ID order matching placeOrder to guarantee deadlock freedom
+        List<OrderItem> sortedItems = order.getItems().stream()
+                .sorted(Comparator.comparing(item -> item.getMealType().getId()))
+                .toList();
+        for (OrderItem item : sortedItems) {
+            Long mealTypeId = item.getMealType().getId();
+            mealTypeService.findEntityByIdForUpdate(mealTypeId);
+            mealDailyUsageRepository
+                    .findByMealTypeIdAndMealDate(mealTypeId, order.getMealDate())
+                    .ifPresent(usage -> {
+                        usage.decrementBooked(item.getQuantity());
+                        mealDailyUsageRepository.save(usage);
+                    });
+        }
+
+        String reason = (request != null
+                        && request.reason() != null
+                        && !request.reason().isBlank())
+                ? request.reason().trim()
+                : null;
+        order.cancel(Instant.now(clock), reason);
+
+        log.info(
+                "Cancelled order id={} coupon={} centreId={} mealDate={} freedItems={}",
+                order.getId(),
+                order.getCouponCode(),
+                order.getCentre().getId(),
+                order.getMealDate(),
+                sortedItems.size());
+
+        return OrderResponse.from(order);
+    }
+
+    @Transactional(readOnly = true)
+    public DailyCollectionReportResponse getDailyCollectionReport(Long centreId, LocalDate date) {
+        Centre centre = centreService.findEntityById(centreId);
+        LocalDate reportDate = date != null ? date : LocalDate.now(clock);
+
+        Instant startInclusive = reportDate.atStartOfDay(TimeConfig.IST_ZONE).toInstant();
+        Instant endExclusive =
+                reportDate.plusDays(1).atStartOfDay(TimeConfig.IST_ZONE).toInstant();
+
+        long confirmedCount = orderRepository.countByCentreIdAndStatusAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+                centreId, OrderStatus.CONFIRMED, startInclusive, endExclusive);
+        List<MealCollectionRow> rows = orderRepository.summarizeDailyCollection(centreId, startInclusive, endExclusive);
+
+        List<MealCollectionSummary> summaries = new ArrayList<>();
+        BigDecimal totalAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        long totalMealCount = 0;
+
+        for (MealCollectionRow row : rows) {
+            BigDecimal mealTotal = row.getTotalAmountInr().setScale(2, RoundingMode.HALF_UP);
+            long qty = row.getTotalQuantity();
+            summaries.add(new MealCollectionSummary(row.getMealTypeId(), row.getMealTypeName(), qty, mealTotal));
+            totalAmount = totalAmount.add(mealTotal);
+            totalMealCount += qty;
+        }
+
+        log.info(
+                "Generated daily collection report centreId={} istDate={} confirmedOrders={} totalMeals={} totalInr={}",
+                centreId,
+                reportDate,
+                confirmedCount,
+                totalMealCount,
+                totalAmount);
+
+        return new DailyCollectionReportResponse(
+                centre.getId(),
+                centre.getCode(),
+                centre.getName(),
+                reportDate,
+                TimeConfig.IST_ZONE.getId(),
+                "INR",
+                confirmedCount,
+                totalMealCount,
+                totalAmount,
+                summaries);
+    }
+
+    @Transactional
+    public OrderResponse cancelOrder(Long orderId, CancelOrderRequest request) {
+        MealOrder order = orderRepository
+                .findByIdForUpdate(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new ConflictException("Order " + orderId + " is already cancelled");
+        }
+
+        // Lock MealTypes in ascending ID order matching placeOrder to guarantee deadlock freedom
+        List<OrderItem> sortedItems = order.getItems().stream()
+                .sorted(Comparator.comparing(item -> item.getMealType().getId()))
+                .toList();
+        for (OrderItem item : sortedItems) {
+            Long mealTypeId = item.getMealType().getId();
+            mealTypeService.findEntityByIdForUpdate(mealTypeId);
+            mealDailyUsageRepository
+                    .findByMealTypeIdAndMealDate(mealTypeId, order.getMealDate())
+                    .ifPresent(usage -> {
+                        usage.decrementBooked(item.getQuantity());
+                        mealDailyUsageRepository.save(usage);
+                    });
+        }
+
+        String reason = (request != null && request.reason() != null && !request.reason().isBlank())
+                ? request.reason().trim()
+                : null;
+        order.cancel(Instant.now(clock), reason);
+
+        log.info(
+                "Cancelled order id={} coupon={} centreId={} mealDate={} freedItems={}",
+                order.getId(),
+                order.getCouponCode(),
+                order.getCentre().getId(),
+                order.getMealDate(),
+                sortedItems.size());
+
+        return OrderResponse.from(order);
+    }
+
+    @Transactional(readOnly = true)
+    public DailyCollectionReportResponse getDailyCollectionReport(Long centreId, LocalDate date) {
+        Centre centre = centreService.findEntityById(centreId);
+        LocalDate reportDate = date != null ? date : LocalDate.now(clock);
+
+        Instant startInclusive = reportDate.atStartOfDay(TimeConfig.IST_ZONE).toInstant();
+        Instant endExclusive =
+                reportDate.plusDays(1).atStartOfDay(TimeConfig.IST_ZONE).toInstant();
+
+        long confirmedCount = orderRepository.countByCentreIdAndStatusAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+                centreId, OrderStatus.CONFIRMED, startInclusive, endExclusive);
+        List<MealCollectionRow> rows =
+                orderRepository.summarizeDailyCollection(centreId, startInclusive, endExclusive);
+
+        List<MealCollectionSummary> summaries = new ArrayList<>();
+        BigDecimal totalAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        long totalMealCount = 0;
+
+        for (MealCollectionRow row : rows) {
+            BigDecimal mealTotal = row.getTotalAmountInr().setScale(2, RoundingMode.HALF_UP);
+            long qty = row.getTotalQuantity();
+            summaries.add(new MealCollectionSummary(row.getMealTypeId(), row.getMealTypeName(), qty, mealTotal));
+            totalAmount = totalAmount.add(mealTotal);
+            totalMealCount += qty;
+        }
+
+        log.info(
+                "Generated daily collection report centreId={} istDate={} confirmedOrders={} totalMeals={} totalInr={}",
+                centreId,
+                reportDate,
+                confirmedCount,
+                totalMealCount,
+                totalAmount);
+
+        return new DailyCollectionReportResponse(
+                centre.getId(),
+                centre.getCode(),
+                centre.getName(),
+                reportDate,
+                TimeConfig.IST_ZONE.getId(),
+                "INR",
+                confirmedCount,
+                totalMealCount,
+                totalAmount,
+                summaries);
     }
 
     private String generateUniqueCouponCode(LocalDate mealDate) {

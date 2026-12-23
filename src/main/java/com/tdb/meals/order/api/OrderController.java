@@ -1,5 +1,7 @@
 package com.tdb.meals.order.api;
 
+import com.tdb.meals.order.api.OrderDtos.CancelOrderRequest;
+import com.tdb.meals.order.api.OrderDtos.DailyCollectionReportResponse;
 import com.tdb.meals.order.api.OrderDtos.OrderResponse;
 import com.tdb.meals.order.api.OrderDtos.PagedResponse;
 import com.tdb.meals.order.api.OrderDtos.PlaceOrderRequest;
@@ -56,5 +58,17 @@ public class OrderController {
     @GetMapping("/orders/coupon/{couponCode}")
     public OrderResponse getOrderByCoupon(@PathVariable String couponCode) {
         return orderService.getByCouponCode(couponCode);
+    }
+
+    @PostMapping("/orders/{orderId}/cancel")
+    public OrderResponse cancelOrder(
+            @PathVariable Long orderId, @RequestBody(required = false) @Valid CancelOrderRequest request) {
+        return orderService.cancelOrder(orderId, request);
+    }
+
+    @GetMapping("/centres/{centreId}/reports/daily-collection")
+    public DailyCollectionReportResponse getDailyCollectionReport(
+            @PathVariable Long centreId, @RequestParam(required = false) LocalDate date) {
+        return orderService.getDailyCollectionReport(centreId, date);
     }
 }
