@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23 (P4 – Cancellation and Daily Collection)
+
+### Added
+- **Flyway Migration (`V5__p4_cancellation_and_collection.sql`):** Added `cancelled_at` and `cancellation_reason` columns to `orders`, plus `idx_orders_centre_status_created_at` index for IST daily collection queries.
+- **Order Cancellation (`POST /api/v1/orders/{orderId}/cancel`):**
+  - Atomically locks the order and its meal types (in ascending `mealTypeId` order), frees `booked_count` in `meal_daily_usage`, marks status `CANCELLED`, and rejects duplicate cancellations with `409 Conflict`.
+- **IST Daily Collection Report (`GET /api/v1/centres/{centreId}/reports/daily-collection?date=`):**
+  - Converts the IST calendar day (`Asia/Kolkata`, `[00:00 IST, next day 00:00 IST)`) to UTC instants so orders placed at `00:15 IST` are counted on that IST date.
+  - Excludes cancelled orders and computes `BigDecimal` paisa-exact meal-type sums and overall total (`totalAmount == sum(mealTypes.totalAmount)`).
+- **Documentation & Tests:** Added `P4CancellationAndCollectionIntegrationTest` and linked all 4 PRs in `README.md`.
+
 ## [0.3.0] - 2026-12-23 (P3 – Daily Limits)
 
 ### Added

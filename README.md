@@ -80,29 +80,33 @@ Verify the running service:
 curl http://localhost:8080/api/v1/health
 ```
 
-### Run the Test Suite
+- **Swagger UI:** http://localhost:8080/swagger-ui.html
+- **OpenAPI JSON:** http://localhost:8080/v3/api-docs
+- **H2 Web Console:** http://localhost:8080/h2-console (`jdbc:h2:mem:tdb_meals`, user `sa`, blank password)
+
+### Run the Test Suite & Formatting Checks
 
 ```powershell
 # Windows PowerShell
-.\mvnw.cmd test
+.\mvnw.cmd spotless:check test
 ```
 
 ```bash
 # Linux / macOS
-./mvnw test
+./mvnw spotless:check test
 ```
 
 <img src="docs/divider.svg" alt="" width="100%"/>
 
 ## 📜 Feature Roadmap & Pull Requests
 
-Each problem is built in its own feature branch, reviewed via line comments, and merged into `main`:
+Each problem is built in its own feature branch, reviewed via line comments, passes Spotless + JaCoCo CI checks, and is merged into `main`:
 
 | Problem | Scope | Branch | Pull Request | Status |
 | :---: | :--- | :--- | :--- | :---: |
-| **P1** | Meals & Orders API (Vegetarian meal types, server-side INR totals, unified JSON errors) | `feature/p1-meals` | _Pending_ | 🟡 Planned |
-| **P2** | Order Search (Indexed centre/date/status/phone queries + stable pagination + Flyway migrations) | `feature/p2-order-search` | _Pending_ | 🟡 Planned |
-| **P3** | Daily Limits (Optional per-meal daily caps safe under concurrent online & counter orders) | `feature/p3-daily-limits` | _Pending_ | 🟡 Planned |
-| **P4** | Cancellation & Daily Collection (Free daily limit on cancel + paisa-exact IST daily report) | `feature/p4-cancellation-collection` | _Pending_ | 🟡 Planned |
+| **P1** | Meals & Orders API (Vegetarian meal types, server-side INR totals, unified JSON errors, Swagger, Spotless & JaCoCo CI) | `feature/p1-meals` | [PR #1](https://github.com/CarthikYes/tdb-meals-backend/pull/1) | ✅ Merged |
+| **P2** | Order Search (Indexed centre/date/status/phone queries + stable pagination + Flyway migrations) | `feature/p2-order-search` | [PR #2](https://github.com/CarthikYes/tdb-meals-backend/pull/2) | ✅ Merged |
+| **P3** | Daily Limits (Optional per-meal daily caps safe under concurrent online & counter orders) | `feature/p3-daily-limits` | [PR #3](https://github.com/CarthikYes/tdb-meals-backend/pull/3) | ✅ Merged |
+| **P4** | Cancellation & Daily Collection (Free daily limit on cancel + paisa-exact IST daily report) | `feature/p4-cancellation-collection` | [PR #4](https://github.com/CarthikYes/tdb-meals-backend/pull/4) | ✅ Merged |
 
 See [CHANGELOG.md](CHANGELOG.md) for detailed release notes per problem.
