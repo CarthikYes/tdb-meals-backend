@@ -2,7 +2,7 @@ spring:
   application:
     name: tdb-meals-backend
   datasource:
-    url: jdbc:h2:mem:tdb_meals;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:tdb_meals;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000
     driver-class-name: org.h2.Driver
     username: sa
     password:
